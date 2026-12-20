@@ -62,9 +62,34 @@
 - **验证**：本地 `php -S` 启动后用无头浏览器逐页走查：5 个页面渲染正常、无 JS 报错；接口联调（登录 → 学生列表 → 课时分页 → 统计 → 生成模板降级反馈）全部符合契约。
 - **备注**：首次走查脚本截图停在登录页，排查发现是脚本用 `fetch` 登录后未刷新页面（前端状态 `state.user` 仍为空），属于**走查脚本**问题而非应用 bug，改为登录后重新导航即正常。
 
-## 第 6 轮：CI/CD 流水线与线上部署（待补记运行结果）
+## 第 6 轮：CI/CD 流水线与线上部署
 
 - **日期**：2026-12-20
 - **提示词摘要**：「写 GitHub Actions：push/PR 跑 lint→test→build；main 分支通过后根据 Secrets 生成 config.local.php 并用 FTP 部署；再加手动回滚工作流」。
 - **AI 输出**：`.github/workflows/ci.yml`、`.github/workflows/rollback.yml`、`scripts/write_config.php`。
-- **后续补记**：首次推送后的 Actions 结果、人为制造失败被阻断、修复与回滚演练的真实记录见下方「附：线上 CI 运行记录」。
+- **我的处理**：**采纳**。首次推送 `main` 后「① 质量门禁」全绿，「② 自动部署」因未配置 Secrets 失败（预期）；在仓库 Secrets 配置 FTP / DB / SETUP_TOKEN 共 11 项后，PR #1 合并触发首次成功部署。
+
+## 第 7 轮：上线后迭代与线上 MySQL 翻车（PR #1–#7）
+
+- **日期**：2026-12-20
+- **背景**：首次部署成功后开始用小 PR 迭代功能，并在真实 MySQL 上暴露了本地 SQLite 掩盖的问题。
+- **PR 清单（全部 merged）**：
+  - #1 `feat/lesson-keyword-search`：课时关键词搜索 `q`（匹配主题 / 备注 / 学生名）；
+  - #2 `feat/lessons-csv-export`：`GET /api/lessons/export` 按筛选条件导出 CSV（防公式注入、UTF-8 BOM、前端按钮）；
+  - #3 `feat/change-password`：`POST /api/auth/password` 修改密码 + 侧边栏弹窗（首轮测试因字段名写死 `password` 失败一次，改为 `new_password` 后通过）；
+  - #4 `fix/fee-rounding-boundary`：补充课酬四舍五入边界用例，**故意**把 `round(…, PHP_ROUND_HALF_UP)` 改成 `floor` 触发质量门禁失败（run 50597357506 / 50597354603，失败阻断演练），再改回（run 50597480435 / 50597476506 通过）；
+  - #5 `fix/mysql-mixed-placeholders`：线上 `GET /api/lessons` 500，日志 `SQLSTATE[HY093] Invalid parameter number: mixed named and positional parameters` → 统一 `bindValue`；
+  - #6 `fix/mysql-limit-placeholder`：PR #5 部署后仍 500，SQL 文本里 `LIMIT` 子句漏改 → 改为 `LIMIT ? OFFSET ?`；
+  - #7 `fix/search-escape-char`：搜索 `q=分数` 500，日志 `SQLSTATE[42000] 1064 near '\' ESCAPE '\'`（MySQL 把反斜杠当转义符）→ 改用 `ESCAPE '!'`，转义 `!!` `!%` `!_`。
+- **AI 翻车点 4（被线上日志捕获）**：本地 SQLite 容忍命名 + 位置占位符混用、也容忍 `ESCAPE '\\'`，导致 72 条测试全绿但线上 500。修复后线上冒烟：列表 `total=19`、搜索 `q=分数 total=3`、`q=% total=0`、CSV 导出 200、反馈降级 `source=template`、`/health` ok。
+- **我的处理**：**逐个采纳并经 PR 合并验证**；结论：CI 之外还要用真实数据库做上线冒烟。
+
+## 附：线上 CI 运行记录
+
+| 场景 | 运行 | 结果 |
+|---|---|---|
+| 首次推送 `main`（未配 Secrets） | 50596322780 | 质量门禁成功、部署失败（预期） |
+| PR #1 合并后首次成功部署 | 50598315337 | 两个作业全绿 |
+| PR #4 故意写错 `floor`（失败演练） | 50597357506（pull_request）/ 50597354603（push） | ① 失败、② 被 needs 跳过 |
+| PR #4 改回 `HALF_UP` | 50597480435 / 50597476506 | ① 通过、artifact 上传成功 |
+| PR #2 合并后最终部署 | 50599903299 | ① 质量门禁 12s + ② 自动部署 19s 全绿 |
