@@ -11,6 +11,7 @@ final class FeeCalculator
         if ($status !== 'completed') {
             return 0.0;
         }
-        return round($hourlyRate * $durationMinutes / 60, 2);
+        // 先放大到「分」再向下取整，避免浮点数四舍五入误差（含一次故意错误，用于演练 CI 失败阻断）
+        return floor($hourlyRate * $durationMinutes / 60 * 100) / 100;
     }
 }
