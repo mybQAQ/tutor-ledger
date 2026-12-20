@@ -35,11 +35,13 @@ final class LessonService
                 ORDER BY l.lesson_date DESC, l.id DESC
                 LIMIT :limit OFFSET :offset";
         $stmt = $this->db->prepare($sql);
-        foreach ($params as $i => $value) {
-            $stmt->bindValue($i + 1, $value);
+        // 统一使用位置占位符（?）：MySQL 原生预处理（EMULATE_PREPARES=false）不允许命名占位符与 ? 混用
+        $bindIndex = 1;
+        foreach ($params as $value) {
+            $stmt->bindValue($bindIndex++, $value);
         }
-        $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->bindValue($bindIndex++, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue($bindIndex, $offset, PDO::PARAM_INT);
         $stmt->execute();
 
         return [
