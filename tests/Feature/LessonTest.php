@@ -111,6 +111,37 @@ final class LessonTest extends ApiTestCase
         $this->assertCount(1, $page2['items']);
     }
 
+    public function test_keyword_search_matches_topic_note_and_student_name(): void
+    {
+        $other = $this->createStudent(['name' => '希希', 'hourly_rate' => 100]);
+        $this->createLesson($this->student['id'], ['topic' => '分数应用题', 'note' => '课堂专注', 'lesson_date' => '2026-12-01']);
+        $this->createLesson($this->student['id'], ['topic' => '字母拼读', 'note' => '需要复习分数', 'lesson_date' => '2026-12-02']);
+        $this->createLesson($other['id'], ['topic' => '阅读理解', 'note' => '', 'lesson_date' => '2026-12-03']);
+
+        // 命中课堂主题
+        $byTopic = $this->json($this->request('GET', '/api/lessons', null, ['q' => '分数']));
+        $this->assertSame(2, $byTopic['total']);
+        $this->assertSame('2026-12-02', $byTopic['items'][0]['lesson_date']);
+
+        // 命中学生姓名
+        $byName = $this->json($this->request('GET', '/api/lessons', null, ['q' => '希希']));
+        $this->assertSame(1, $byName['total']);
+        $this->assertSame('阅读理解', $byName['items'][0]['topic']);
+
+        // 与其它筛选条件叠加：只命中「湛岚 + 备注含分数」
+        $combined = $this->json($this->request('GET', '/api/lessons', null, ['q' => '分数', 'status' => 'completed', 'student_id' => (string) $this->student['id']]));
+        $this->assertSame(2, $combined['total']);
+
+        // % 与 _ 按普通字符处理，不作为通配符
+        $this->assertSame(0, $this->json($this->request('GET', '/api/lessons', null, ['q' => '%']))['total']);
+        $this->assertSame(0, $this->json($this->request('GET', '/api/lessons', null, ['q' => '_']))['total']);
+
+        // 超长关键词被拒绝
+        $tooLong = $this->request('GET', '/api/lessons', null, ['q' => str_repeat('长', 51)]);
+        $this->assertSame(422, $tooLong->status);
+        $this->assertArrayHasKey('q', $this->json($tooLong)['error']['details']);
+    }
+
     public function test_delete_lesson(): void
     {
         $lesson = $this->createLesson($this->student['id']);
