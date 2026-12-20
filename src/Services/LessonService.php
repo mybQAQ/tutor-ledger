@@ -33,7 +33,7 @@ final class LessonService
                 FROM lessons l JOIN students s ON s.id = l.student_id
                 WHERE {$whereSql}
                 ORDER BY l.lesson_date DESC, l.id DESC
-                LIMIT :limit OFFSET :offset";
+                LIMIT ? OFFSET ?";
         $stmt = $this->db->prepare($sql);
         // 统一使用位置占位符（?）：MySQL 原生预处理（EMULATE_PREPARES=false）不允许命名占位符与 ? 混用
         $bindIndex = 1;
