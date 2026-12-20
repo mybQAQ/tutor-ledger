@@ -52,6 +52,19 @@ final class LessonService
         ];
     }
 
+    /** 按筛选条件取出全部课时（不分页，用于 CSV 导出） */
+    public function exportRows(int $userId, array $filters): array
+    {
+        [$whereSql, $params] = $this->buildWhere($userId, $filters);
+        $sql = "SELECT l.id, l.student_id, s.name AS student_name, l.lesson_date, l.duration_minutes, l.status, l.fee, l.topic, l.note
+                FROM lessons l JOIN students s ON s.id = l.student_id
+                WHERE {$whereSql}
+                ORDER BY l.lesson_date ASC, l.id ASC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return array_map([self::class, 'castRow'], $stmt->fetchAll());
+    }
+
     public function find(int $userId, int $id): array
     {
         $stmt = $this->db->prepare(

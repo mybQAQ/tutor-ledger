@@ -78,6 +78,7 @@ final class App
 
         // ---------- 课时记录 ----------
         $this->router->get('/api/lessons', static fn (Request $r): Response => $lessons->index($r));
+        $this->router->get('/api/lessons/export', static fn (Request $r): Response => $lessons->export($r));
         $this->router->post('/api/lessons', static fn (Request $r): Response => $lessons->store($r));
         $this->router->put('/api/lessons/{id}', static fn (Request $r, array $p): Response => $lessons->update($r, $p));
         $this->router->delete('/api/lessons/{id}', static fn (Request $r, array $p): Response => $lessons->destroy($r, $p));

@@ -111,7 +111,7 @@ final class LessonTest extends ApiTestCase
         $this->assertCount(1, $page2['items']);
     }
 
-    public function test_keyword_search_matches_topic_note_and_student_name(): void
+public function test_keyword_search_matches_topic_note_and_student_name(): void
     {
         $other = $this->createStudent(['name' => '希希', 'hourly_rate' => 100]);
         $this->createLesson($this->student['id'], ['topic' => '分数应用题', 'note' => '课堂专注', 'lesson_date' => '2026-12-01']);
@@ -144,6 +144,41 @@ final class LessonTest extends ApiTestCase
         $tooLong = $this->request('GET', '/api/lessons', null, ['q' => str_repeat('长', 51)]);
         $this->assertSame(422, $tooLong->status);
         $this->assertArrayHasKey('q', $this->json($tooLong)['error']['details']);
+    }
+
+    public function test_export_csv_respects_filters_and_escapes_formula_cells(): void
+    {
+        $this->createLesson($this->student['id'], ['lesson_date' => '2026-12-01', 'duration_minutes' => 90, 'topic' => '分数应用题', 'note' => '表现不错']);
+        $this->createLesson($this->student['id'], ['lesson_date' => '2026-12-02', 'duration_minutes' => 60, 'status' => 'cancelled', 'topic' => '=SUM(A1:A9)', 'note' => '']);
+        $this->createLesson($this->student['id'], ['lesson_date' => '2026-11-30', 'duration_minutes' => 60, 'topic' => '上月课程', 'note' => '']);
+
+        $res = $this->request('GET', '/api/lessons/export', null, ['month' => '2026-12']);
+        $this->assertSame(200, $res->status);
+        $this->assertStringContainsString('text/csv', (string) $res->header('Content-Type'));
+        $this->assertStringContainsString('lessons-2026-12.csv', (string) $res->header('Content-Disposition'));
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $res->body, 'CSV 应带 UTF-8 BOM');
+
+        $lines = preg_split('/\r\n|\n/', trim(substr($res->body, 3)));
+        $this->assertCount(3, $lines, '表头 + 12 月两条记录');
+        $this->assertSame('上课日期,学生,课堂主题,时长（分钟）,状态,课酬（元）,备注', $lines[0]);
+        $this->assertSame('2026-12-01,湛岚,分数应用题,90,已完成,120.00,表现不错', $lines[1]);
+        // 以 = 开头的单元格被加上单引号，防止在 Excel 中被当成公式执行
+        $this->assertSame("2026-12-02,湛岚,'=SUM(A1:A9),60,已取消,0.00,", $lines[2]);
+        $this->assertStringNotContainsString('上月课程', $res->body);
+    }
+
+    public function test_export_requires_login_and_only_exports_own_lessons(): void
+    {
+        $this->createLesson($this->student['id']);
+
+        $this->request('POST', '/api/auth/logout');
+        $this->assertSame(401, $this->request('GET', '/api/lessons/export')->status);
+
+        $this->register('tutor_b');
+        $res = $this->request('GET', '/api/lessons/export');
+        $this->assertSame(200, $res->status);
+        $lines = preg_split('/\r\n|\n/', trim(substr($res->body, 3)));
+        $this->assertCount(1, $lines, '新用户只能导出表头，看不到别人数据');
     }
 
     public function test_delete_lesson(): void

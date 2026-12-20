@@ -7,6 +7,7 @@ use App\Http\Request;
 use App\Http\Response;
 use App\Services\AuthService;
 use App\Services\LessonService;
+use App\Support\CsvExporter;
 use App\Support\Input;
 
 final class LessonController
@@ -19,6 +20,30 @@ final class LessonController
     public function index(Request $request): Response
     {
         $userId = $this->auth->requireUserId();
+        $filters = $this->filters($request);
+        $page = max(1, (int) ($request->query['page'] ?? 1));
+        $perPage = min(50, max(1, (int) ($request->query['per_page'] ?? 10)));
+
+        return Response::json($this->lessons->list($userId, $filters, $page, $perPage));
+    }
+
+    /** GET /api/lessons/export?student_id=&month=&status= —— 按当前筛选条件导出全部课时为 CSV */
+    public function export(Request $request): Response
+    {
+        $userId = $this->auth->requireUserId();
+        $filters = $this->filters($request);
+        $rows = $this->lessons->exportRows($userId, $filters);
+        $suffix = isset($filters['month']) ? $filters['month'] : date('Ymd');
+        return new Response(200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="lessons-' . $suffix . '.csv"',
+            'Cache-Control' => 'no-store',
+        ], CsvExporter::lessons($rows));
+    }
+
+    /** 解析列表与导出共用的筛选条件 */
+    private function filters(Request $request): array
+    {
         $filters = [];
         if (isset($request->query['student_id']) && $request->query['student_id'] !== '') {
             $filters['student_id'] = Input::int($request->query, 'student_id', 1, PHP_INT_MAX, '学生');
@@ -29,13 +54,10 @@ final class LessonController
         if (isset($request->query['status']) && $request->query['status'] !== '') {
             $filters['status'] = Input::enum($request->query, 'status', LessonService::STATUSES, '状态');
         }
-        if (($keyword = Input::optionalString($request->query, 'q', 50, '关键词')) !== '') {
+if (($keyword = Input::optionalString($request->query, 'q', 50, '关键词')) !== '') {
             $filters['q'] = $keyword;
         }
-        $page = max(1, (int) ($request->query['page'] ?? 1));
-        $perPage = min(50, max(1, (int) ($request->query['per_page'] ?? 10)));
-
-        return Response::json($this->lessons->list($userId, $filters, $page, $perPage));
+        return $filters;
     }
 
     /** POST /api/lessons */
