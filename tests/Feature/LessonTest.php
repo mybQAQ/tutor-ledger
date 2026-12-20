@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+final class LessonTest extends ApiTestCase
+{
+    private array $student;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->register('tutor_a');
+        $this->student = $this->createStudent(['name' => '湛岚', 'hourly_rate' => 80]);
+    }
+
+    public function test_create_completed_lesson_calculates_fee(): void
+    {
+        $lesson = $this->createLesson($this->student['id'], ['duration_minutes' => 90, 'lesson_date' => '2026-12-03']);
+
+        $this->assertSame(120.0, $lesson['fee']);
+        $this->assertSame('湛岚', $lesson['student_name']);
+        $this->assertSame('completed', $lesson['status']);
+    }
+
+    public function test_cancelled_and_scheduled_lessons_have_zero_fee(): void
+    {
+        $cancelled = $this->createLesson($this->student['id'], ['status' => 'cancelled', 'duration_minutes' => 60]);
+        $scheduled = $this->createLesson($this->student['id'], ['status' => 'scheduled', 'duration_minutes' => 90]);
+
+        $this->assertSame(0.0, $cancelled['fee']);
+        $this->assertSame(0.0, $scheduled['fee']);
+    }
+
+    public function test_validation_rejects_bad_inputs(): void
+    {
+        $cases = [
+            'duration too short' => [['duration_minutes' => 10], 'duration_minutes'],
+            'duration too long' => [['duration_minutes' => 600], 'duration_minutes'],
+            'bad date' => [['lesson_date' => '2026-02-30'], 'lesson_date'],
+            'bad status' => [['status' => 'done'], 'status'],
+            'unknown student' => [['student_id' => 99999], 'student_id'],
+        ];
+        foreach ($cases as $label => [$override, $field]) {
+            $res = $this->request('POST', '/api/lessons', array_merge([
+                'student_id' => $this->student['id'],
+                'lesson_date' => '2026-12-03',
+                'duration_minutes' => 60,
+                'status' => 'completed',
+            ], $override));
+            $this->assertSame(422, $res->status, $label);
+            $this->assertArrayHasKey($field, $this->json($res)['error']['details'], $label);
+        }
+    }
+
+    public function test_cannot_create_lesson_for_other_users_student(): void
+    {
+        $this->request('POST', '/api/auth/logout');
+        $this->register('tutor_b');
+
+        $res = $this->request('POST', '/api/lessons', [
+            'student_id' => $this->student['id'],
+            'lesson_date' => '2026-12-03',
+            'duration_minutes' => 60,
+            'status' => 'completed',
+        ]);
+        $this->assertSame(422, $res->status);
+        $this->assertSame('student_id', array_key_first($this->json($res)['error']['details']));
+    }
+
+    public function test_update_recalculates_fee(): void
+    {
+        $lesson = $this->createLesson($this->student['id'], ['duration_minutes' => 60, 'lesson_date' => '2026-12-03']);
+        $this->assertSame(80.0, $lesson['fee']);
+
+        $res = $this->request('PUT', '/api/lessons/' . $lesson['id'], [
+            'student_id' => $this->student['id'],
+            'lesson_date' => '2026-12-04',
+            'duration_minutes' => 90,
+            'status' => 'completed',
+            'topic' => '分数应用题',
+            'note' => '拖堂 30 分钟',
+        ]);
+        $this->assertSame(200, $res->status, $res->body);
+        $updated = $this->json($res)['lesson'];
+        $this->assertSame(120.0, $updated['fee']);
+        $this->assertSame('2026-12-04', $updated['lesson_date']);
+        $this->assertSame(90, $updated['duration_minutes']);
+    }
+
+    public function test_list_supports_filter_and_pagination(): void
+    {
+        $other = $this->createStudent(['name' => '希希', 'hourly_rate' => 100]);
+        $this->createLesson($this->student['id'], ['lesson_date' => '2026-11-05']);
+        $this->createLesson($this->student['id'], ['lesson_date' => '2026-11-12', 'status' => 'cancelled']);
+        $this->createLesson($other['id'], ['lesson_date' => '2026-12-01']);
+        $this->createLesson($other['id'], ['lesson_date' => '2026-12-02']);
+
+        $byMonth = $this->json($this->request('GET', '/api/lessons', null, ['month' => '2026-12']));
+        $this->assertSame(2, $byMonth['total']);
+        $this->assertSame('2026-12-02', $byMonth['items'][0]['lesson_date']); // 按日期倒序
+
+        $byStudent = $this->json($this->request('GET', '/api/lessons', null, ['student_id' => (string) $this->student['id']]));
+        $this->assertSame(2, $byStudent['total']);
+
+        $byStatus = $this->json($this->request('GET', '/api/lessons', null, ['status' => 'cancelled']));
+        $this->assertSame(1, $byStatus['total']);
+
+        $page1 = $this->json($this->request('GET', '/api/lessons', null, ['page' => '1', 'per_page' => '3']));
+        $page2 = $this->json($this->request('GET', '/api/lessons', null, ['page' => '2', 'per_page' => '3']));
+        $this->assertSame(4, $page1['total']);
+        $this->assertCount(3, $page1['items']);
+        $this->assertCount(1, $page2['items']);
+    }
+
+    public function test_delete_lesson(): void
+    {
+        $lesson = $this->createLesson($this->student['id']);
+        $this->assertSame(200, $this->request('DELETE', '/api/lessons/' . $lesson['id'])->status);
+        $this->assertSame(404, $this->request('DELETE', '/api/lessons/' . $lesson['id'])->status);
+    }
+
+    public function test_deleting_student_cascades_lessons(): void
+    {
+        $this->createLesson($this->student['id']);
+        $this->assertSame(200, $this->request('DELETE', '/api/students/' . $this->student['id'])->status);
+        $count = (int) $this->pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn();
+        $this->assertSame(0, $count);
+    }
+
+    public function test_isolation_between_users(): void
+    {
+        $lesson = $this->createLesson($this->student['id']);
+
+        $this->request('POST', '/api/auth/logout');
+        $this->register('tutor_b');
+
+        $this->assertCount(0, $this->json($this->request('GET', '/api/lessons'))['items']);
+        $res = $this->request('PUT', '/api/lessons/' . $lesson['id'], [
+            'student_id' => $this->student['id'], 'lesson_date' => '2026-12-03', 'duration_minutes' => 60, 'status' => 'completed',
+        ]);
+        $this->assertSame(403, $res->status);
+        $this->assertSame(403, $this->request('DELETE', '/api/lessons/' . $lesson['id'])->status);
+    }
+}
