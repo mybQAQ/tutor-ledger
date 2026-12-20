@@ -510,6 +510,7 @@
           <option value="scheduled" ${sel(state.lessonFilters.status, 'scheduled')}>已预约</option>
           <option value="cancelled" ${sel(state.lessonFilters.status, 'cancelled')}>已取消</option>
         </select>
+        <button type="button" class="btn btn-ghost" id="btn-ls-export">导出 CSV</button>
         <button type="button" class="btn btn-ghost" id="btn-ls-reset">重置筛选</button>
       </div>
       <div class="card table-card" id="ls-table"><div class="loading">加载中…</div></div>`;
@@ -524,6 +525,15 @@
       renderLessons().catch(handleError);
     });
     $('#btn-add-lesson').addEventListener('click', () => openLessonModal(null));
+    $('#btn-ls-export').addEventListener('click', () => {
+      const params = new URLSearchParams();
+      if (state.lessonFilters.student_id) params.set('student_id', state.lessonFilters.student_id);
+      if (state.lessonFilters.month) params.set('month', state.lessonFilters.month);
+      if (state.lessonFilters.status) params.set('status', state.lessonFilters.status);
+      if (state.lessonFilters.q) params.set('q', state.lessonFilters.q);
+      const qs = params.toString();
+      window.location.href = '/api/lessons/export' + (qs ? '?' + qs : '');
+    });
     $('#ls-table').addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
