@@ -11,6 +11,7 @@ final class FeeCalculator
         if ($status !== 'completed') {
             return 0.0;
         }
-        return round($hourlyRate * $durationMinutes / 60, 2);
+        // 四舍五入到分（显式指定 HALF_UP，避免不同默认模式造成 0.125 这类边界不一致）
+        return round($hourlyRate * $durationMinutes / 60, 2, PHP_ROUND_HALF_UP);
     }
 }
