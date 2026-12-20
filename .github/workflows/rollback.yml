@@ -1,0 +1,71 @@
+name: 手动回滚部署
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '要回滚到的提交 SHA / 标签 / 分支（例如上一个正常版本的 commit）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: 回滚到指定版本并重新部署
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: 检出指定版本
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: 安装 PHP 8.1
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: pdo_mysql, pdo_sqlite, sqlite3, mbstring, curl, openssl
+          coverage: none
+
+      - name: 代码规范检查
+        run: php scripts/lint.php
+
+      - name: 运行自动化测试（确认回滚版本健康）
+        run: |
+          curl -fsSL -o phpunit.phar https://phar.phpunit.de/phpunit-10.phar
+          php phpunit.phar --configuration phpunit.xml
+
+      - name: 构建部署产物
+        run: php scripts/build.php
+
+      - name: 根据 Secrets 生成生产配置（不进入仓库）
+        env:
+          DB_DRIVER: mysql
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          SETUP_TOKEN: ${{ secrets.SETUP_TOKEN }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_API_BASE: https://api.deepseek.com
+          DEEPSEEK_MODEL: deepseek-chat
+          DEEPSEEK_TIMEOUT: '8'
+        run: php scripts/write_config.php dist/deploy/config/config.local.php
+
+      - name: 通过 FTP 部署到虚拟主机
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASS }}
+          port: ${{ secrets.FTP_PORT }}
+          protocol: ftp
+          local-dir: ./dist/deploy/
+          server-dir: ${{ secrets.FTP_REMOTE_DIR }}
+          state-name: .ftp-deploy-sync-state.json
+          dangerous-clean-slate: false
+          exclude-globs: |
+            **/*.log
