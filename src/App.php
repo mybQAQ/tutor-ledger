@@ -62,6 +62,7 @@ final class App
         $this->router->post('/api/auth/register', static fn (Request $r): Response => $auth->register($r));
         $this->router->post('/api/auth/login', static fn (Request $r): Response => $auth->login($r));
         $this->router->post('/api/auth/logout', static fn (Request $r): Response => $auth->logout($r));
+        $this->router->post('/api/auth/password', static fn (Request $r): Response => $auth->changePassword($r));
         $this->router->get('/api/auth/me', static fn (Request $r): Response => $auth->me($r));
 
         // ---------- 学生档案 ----------

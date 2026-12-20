@@ -270,11 +270,30 @@
         <div class="sidebar-foot">
           <div class="user-chip"><span class="avatar">${esc(String(state.user.display_name || state.user.username || '师').slice(0, 1))}</span>
             <div><div class="user-name">${esc(state.user.display_name)}</div><div class="user-account">@${esc(state.user.username)}</div></div></div>
+          <button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-password">修改密码</button>
           <button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-logout">退出登录</button>
         </div>
       </aside>
       <main class="main" id="main"></main>
     </div>`;
+
+    $('#btn-password').addEventListener('click', () => openModal({
+      title: '修改密码',
+      submitText: '确认修改',
+      bodyHtml: `
+        <div class="field"><label>当前密码 *</label><input class="input" type="password" name="old_password" autocomplete="current-password" required></div>
+        <div class="field"><label>新密码 *（至少 6 位）</label><input class="input" type="password" name="new_password" autocomplete="new-password" minlength="6" maxlength="72" required></div>
+        <div class="field"><label>确认新密码 *</label><input class="input" type="password" name="confirm_password" autocomplete="new-password" minlength="6" maxlength="72" required></div>`,
+      onSubmit: async (fd) => {
+        const oldPassword = String(fd.get('old_password') || '');
+        const newPassword = String(fd.get('new_password') || '');
+        if (newPassword !== String(fd.get('confirm_password') || '')) {
+          throw new Error('两次输入的新密码不一致');
+        }
+        await api('POST', '/auth/password', { old_password: oldPassword, new_password: newPassword });
+        toast('密码已修改，下次请用新密码登录', 'success');
+      },
+    }));
 
     $('#btn-logout').addEventListener('click', async () => {
       try { await api('POST', '/auth/logout'); } catch (e) { /* 忽略退出异常 */ }
