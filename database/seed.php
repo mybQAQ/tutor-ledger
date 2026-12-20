@@ -25,7 +25,7 @@ try {
     exit(1);
 }
 
-echo '[课时账本] ' . $result['message'] . PHP_EOL;
+echo '[一堂] ' . $result['message'] . PHP_EOL;
 if ($result['seeded']) {
     echo '演示账号：' . $result['demo_username'] . ' / ' . $result['demo_password'] . PHP_EOL;
     echo '示例学生：' . $result['students'] . ' 名，示例课时：' . $result['lessons'] . ' 条' . PHP_EOL;
