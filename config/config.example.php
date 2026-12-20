@@ -6,7 +6,7 @@
  */
 return [
     'app' => [
-        'name' => '课时账本',
+        'name' => '一堂',
         'version' => '1.0.0',
         'env' => 'development',
         'debug' => true,

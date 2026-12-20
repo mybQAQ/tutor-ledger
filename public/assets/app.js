@@ -1,4 +1,4 @@
-/* ============ 课时账本 前端单页应用（原生 JS，无外部依赖） ============ */
+/* ============ 一堂 前端单页应用（原生 JS，无外部依赖） ============ */
 (() => {
   'use strict';
 
@@ -27,11 +27,12 @@
     completed: '已完成', scheduled: '已预约', cancelled: '已取消',
   };
 
+  const stroke = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
-    dashboard: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>',
-    students: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>',
-    lessons: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>',
-    feedback: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.9L21 9.3l-5.2 4.3 1.8 7-5.6-3.9L6.4 20.6l1.8-7L3 9.3l6.6-.4z"/></svg>',
+    dashboard: `<svg ${stroke}><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.5h16M9 9.5V20"/></svg>`,
+    students: `<svg ${stroke}><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5"/></svg>`,
+    lessons: `<svg ${stroke}><rect x="4" y="5.5" width="16" height="15" rx="1.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>`,
+    feedback: `<svg ${stroke}><path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 2.8L7.8 18.6 4 20z"/><path d="M14.2 6.8l3 3"/></svg>`,
   };
 
   // ---------- 全局状态 ----------
@@ -165,14 +166,16 @@
     const app = document.getElementById('app');
     app.innerHTML = `<div class="auth-wrap"><div class="auth-card">
       <div class="auth-hero">
-        <div class="brand"><span class="brand-logo">账</span><div><div class="brand-name">课时账本</div><div class="brand-sub">家教课时与课酬台账</div></div></div>
-        <h1>把每一节课，<br>都记清楚。</h1>
-        <p>学生档案 · 课时记录 · 课酬统计 · AI 月度反馈，一个台账全部搞定。</p>
+        <div class="cover-top"><span class="seal seal-lg" aria-hidden="true">堂</span><span class="cover-no">NO. ${esc(monthStr().replace('-', ' · '))}</span></div>
+        <div class="cover-title"><span class="brand-name">一堂</span><span class="brand-sub">课时与课酬台账</span></div>
+        <h1>把每一节课，<br>都记得清清楚楚。</h1>
+        <p>学生档案 · 课时记录 · 课酬统计 · 月度反馈，一本账全部记好。</p>
         <ul class="auth-points">
           <li>自动按「时薪 × 时长」计算课酬</li>
           <li>看板一眼看清本月课时与收入</li>
           <li>一键生成给家长的月度学习反馈</li>
         </ul>
+        <div class="cover-foot">YITANG　·　LESSON LEDGER</div>
       </div>
       <div class="auth-form">
         <div class="tabs">
@@ -183,7 +186,7 @@
           <div class="field"><label for="login-username">用户名</label><input class="input" id="login-username" name="username" autocomplete="username" required placeholder="请输入用户名"></div>
           <div class="field"><label for="login-password">密码</label><input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></div>
           <button type="submit" class="btn btn-primary btn-block" id="btn-login">登 录</button>
-          <div class="demo-tip"><span>演示账号：demo / demo1234</span><button type="button" class="link-btn" id="btn-fill-demo">一键填入</button></div>
+          <div class="demo-tip"><span>演示账号　demo / demo1234</span><button type="button" class="link-btn" id="btn-fill-demo">一键填入</button></div>
         </form>
         <form id="form-register" hidden>
           <div class="field"><label for="reg-username">用户名 *</label><input class="input" id="reg-username" name="username" autocomplete="username" required minlength="3" maxlength="20" placeholder="3-20 位字母、数字或下划线"></div>
@@ -263,7 +266,7 @@
     const app = document.getElementById('app');
     app.innerHTML = `<div class="layout">
       <aside class="sidebar">
-        <div class="brand"><span class="brand-logo">账</span><div><div class="brand-name">课时账本</div><div class="brand-sub">家教课时与课酬台账</div></div></div>
+        <div class="brand"><span class="brand-logo" aria-hidden="true">堂</span><div><div class="brand-name">一堂</div><div class="brand-sub">课时与课酬台账</div></div></div>
         <nav class="nav">
           ${navItems.map(([key, label]) => `<a href="#/${key}" class="nav-item ${active === key ? 'active' : ''}">${ICONS[key]}<span>${label}</span></a>`).join('')}
         </nav>
@@ -317,24 +320,31 @@
   // ---------- 数据看板 ----------
   function trendSvg(trend) {
     const W = 600;
-    const H = 230;
-    const padX = 24;
+    const H = 232;
+    const padL = 52;
+    const padR = 20;
     const padTop = 26;
-    const padBottom = 36;
+    const padBottom = 38;
     const max = Math.max(...trend.map((t) => t.fee), 1);
-    const slot = (W - padX * 2) / trend.length;
-    const barW = Math.min(46, slot * 0.5);
-    let shapes = '';
-    trend.forEach((t, i) => {
-      const h = Math.max(2, Math.round((t.fee / max) * (H - padTop - padBottom)));
-      const x = padX + i * slot + (slot - barW) / 2;
-      const y = H - padBottom - h;
-      const cx = x + barW / 2;
-      shapes += `<rect x="${x.toFixed(1)}" y="${y}" width="${barW.toFixed(1)}" height="${h}" rx="6" class="trend-bar"></rect>`;
-      if (t.fee > 0) shapes += `<text x="${cx.toFixed(1)}" y="${y - 8}" text-anchor="middle" class="trend-value">${esc(fmtMoney(t.fee))}</text>`;
-      shapes += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" class="trend-label">${esc(t.month.slice(5))}月</text>`;
+    const slot = (W - padL - padR) / Math.max(trend.length, 1);
+    const yOf = (v) => padTop + (1 - v / max) * (H - padTop - padBottom);
+    const xOf = (i) => padL + slot * i + slot / 2;
+    let grid = '';
+    [0, 0.5, 1].forEach((r) => {
+      const gy = yOf(max * r);
+      grid += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" class="trend-grid"></line>`;
+      grid += `<text x="${padL - 8}" y="${(gy + 4).toFixed(1)}" text-anchor="end" class="trend-axis">${r === 0 ? '0' : esc(fmtMoney(Math.round(max * r)))}</text>`;
     });
-    return `<svg viewBox="0 0 ${W} ${H}" class="trend-svg" role="img" aria-label="近 6 个月课酬趋势">${shapes}</svg>`;
+    const pts = trend.map((t, i) => `${xOf(i).toFixed(1)},${yOf(t.fee).toFixed(1)}`).join(' ');
+    let marks = '';
+    trend.forEach((t, i) => {
+      const cx = xOf(i);
+      const cy = yOf(t.fee);
+      if (t.fee > 0) marks += `<text x="${cx.toFixed(1)}" y="${(cy - 11).toFixed(1)}" text-anchor="middle" class="trend-value">${esc(fmtMoney(t.fee))}</text>`;
+      marks += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.6" class="trend-dot"></circle>`;
+      marks += `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" class="trend-label">${esc(t.month.slice(5))} 月</text>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" class="trend-svg" role="img" aria-label="近 6 个月课酬趋势">${grid}<polyline points="${pts}" class="trend-line"></polyline>${marks}</svg>`;
   }
 
   async function renderDashboard() {
@@ -360,13 +370,21 @@
           <div class="bar-head"><span class="bar-name">${esc(s.name)}</span><span class="bar-val">${s.lessons} 次 · ${esc(fmtHours(s.minutes))} 小时 · ${esc(fmtMoney(s.fee))}</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, Math.round((s.fee / maxFee) * 100))}%"></div></div>
         </div>`).join('')
-      : `<div class="empty"><div class="empty-icon">📊</div><strong>本月暂无已完成课时</strong><p>到「课时记录」添加一条已完成的课时吧</p></div>`;
+      : `<div class="empty"><div class="empty-mark">空</div><strong>本月暂无已完成课时</strong><p>到「课时记录」添加一条已完成的课时吧</p></div>`;
+    const avgFee = data.lesson_count > 0 ? data.total_fee / data.lesson_count : 0;
 
-    body.innerHTML = `<div class="stat-grid">
-        <div class="stat-card accent"><div class="stat-label">本月已完成课时</div><div class="stat-value">${data.lesson_count}<small>次</small></div></div>
-        <div class="stat-card"><div class="stat-label">本月授课时长</div><div class="stat-value">${esc(fmtHours(data.total_minutes))}<small>小时</small></div></div>
-        <div class="stat-card accent"><div class="stat-label">本月课酬合计</div><div class="stat-value">${esc(fmtMoney(data.total_fee))}</div></div>
-        <div class="stat-card"><div class="stat-label">在读学生</div><div class="stat-value">${data.active_students}<small>人</small></div></div>
+    body.innerHTML = `<div class="card ledger-head">
+        <div class="ledger-total">
+          <div class="ledger-label">${esc(data.month)}　课酬合计</div>
+          <div class="ledger-amount">${esc(fmtMoney(data.total_fee))}</div>
+          <div class="ledger-sub">仅统计状态为「已完成」的课时</div>
+        </div>
+        <div class="ledger-metrics">
+          <div class="metric"><div class="metric-label">已完成课时</div><div class="metric-value">${data.lesson_count}<small>次</small></div></div>
+          <div class="metric"><div class="metric-label">授课时长</div><div class="metric-value">${esc(fmtHours(data.total_minutes))}<small>小时</small></div></div>
+          <div class="metric"><div class="metric-label">平均每节</div><div class="metric-value">${esc(fmtMoney(avgFee))}</div></div>
+          <div class="metric"><div class="metric-label">在读学生</div><div class="metric-value">${data.active_students}<small>人</small></div></div>
+        </div>
       </div>
       <div class="dash-grid">
         <div class="card"><div class="card-title">${esc(data.month)} 各学生课酬占比</div>${barsHtml}</div>
@@ -433,7 +451,7 @@
     listedStudents = data.items;
     state.studentsLoaded = false;
     if (!data.items.length) {
-      box.innerHTML = `<div class="empty"><div class="empty-icon">🎓</div><strong>暂无学生档案</strong><p>点击右上角「新增学生」添加第一位学生</p></div>`;
+      box.innerHTML = `<div class="empty"><div class="empty-mark">生</div><strong>暂无学生档案</strong><p>点击右上角「新增学生」添加第一位学生</p></div>`;
       return;
     }
     box.innerHTML = `<table class="table">
@@ -567,7 +585,7 @@
     listedLessons = data.items;
     const totalPages = Math.max(1, Math.ceil(data.total / data.per_page));
     if (!data.items.length) {
-      box.innerHTML = `<div class="empty"><div class="empty-icon">📅</div><strong>暂无课时记录</strong><p>调整筛选条件，或点击「新增课时」记录第一节课</p></div>`;
+      box.innerHTML = `<div class="empty"><div class="empty-mark">课</div><strong>暂无课时记录</strong><p>调整筛选条件，或点击「新增课时」记录第一节课</p></div>`;
       return;
     }
     box.innerHTML = `<table class="table">
@@ -637,7 +655,7 @@
     const students = await ensureStudents();
     if (!students.length) {
       main.innerHTML = `<div class="page-head"><div><h1>月度学习反馈</h1><p class="muted">根据该月课时记录，一键生成给家长看的月度学习反馈</p></div></div>
-        <div class="card"><div class="empty"><div class="empty-icon">✨</div><strong>还没有学生档案</strong><p>请先到「学生档案」添加学生，再来生成月度反馈</p></div></div>`;
+        <div class="card"><div class="empty"><div class="empty-mark">函</div><strong>还没有学生档案</strong><p>请先到「学生档案」添加学生，再来生成月度反馈</p></div></div>`;
       return;
     }
     if (!state.feedbackForm) state.feedbackForm = { student_id: String(students[0].id), month: monthStr() };
@@ -651,7 +669,7 @@
           <div class="card-title">生成反馈</div>
           <div class="field"><label for="fb-student">学生</label><select class="input" id="fb-student">${opts}</select></div>
           <div class="field"><label for="fb-month">月份</label><input class="input" type="month" id="fb-month" value="${esc(f.month)}"></div>
-          <button type="button" class="btn btn-primary btn-block" id="btn-generate">✨ 生成月度反馈</button>
+          <button type="button" class="btn btn-primary btn-block" id="btn-generate">生成月度反馈</button>
           <p style="margin:12px 0 0;color:var(--muted);font-size:12px;line-height:1.7">优先调用 DeepSeek 大模型生成；若未配置、超时（8 秒）或调用失败，会自动降级为模板汇总，并在结果中标注来源。</p>
           <div id="fb-result"></div>
         </div>
@@ -685,7 +703,7 @@
         }
       }
       btn.disabled = false;
-      btn.textContent = '✨ 生成月度反馈';
+      btn.textContent = '生成月度反馈';
     });
 
     await loadFeedbackHistory();
@@ -711,7 +729,7 @@
     const countEl = $('#fb-history-count');
     if (countEl) countEl.textContent = data.items.length ? `共 ${data.items.length} 条` : '';
     if (!data.items.length) {
-      box.innerHTML = `<div class="empty"><div class="empty-icon">🗂️</div><strong>暂无历史反馈</strong><p>生成的第一条反馈会保存在这里</p></div>`;
+      box.innerHTML = `<div class="empty"><div class="empty-mark">笺</div><strong>暂无历史反馈</strong><p>生成的第一条反馈会保存在这里</p></div>`;
       return;
     }
     box.innerHTML = data.items.map((item) => `<div class="feedback-item">

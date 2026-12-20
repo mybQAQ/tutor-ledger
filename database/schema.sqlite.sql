@@ -1,4 +1,4 @@
--- 课时账本 SQLite schema（本地开发与自动化测试使用）
+-- 一堂 SQLite schema（本地开发与自动化测试使用）
 -- 全部使用 CREATE TABLE IF NOT EXISTS，可重复执行
 
 CREATE TABLE IF NOT EXISTS users (

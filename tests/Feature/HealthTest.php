@@ -14,7 +14,7 @@ final class HealthTest extends ApiTestCase
         $data = $this->json($res);
         $this->assertSame('ok', $data['status']);
         $this->assertSame('ok', $data['db']);
-        $this->assertSame('课时账本', $data['app']);
+        $this->assertSame('一堂', $data['app']);
         $this->assertNotEmpty($data['time']);
     }
 

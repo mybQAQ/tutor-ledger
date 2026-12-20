@@ -30,7 +30,7 @@ final class SecurityTest extends ApiTestCase
 
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('text/html', (string) $res->header('Content-Type'));
-        $this->assertStringContainsString('课时账本', $res->body);
+        $this->assertStringContainsString('一堂', $res->body);
     }
 
     public function test_validation_error_uses_unified_error_format(): void

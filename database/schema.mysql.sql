@@ -1,4 +1,4 @@
--- 课时账本 MySQL schema（线上虚拟主机使用，utf8mb4）
+-- 一堂 MySQL schema（线上虚拟主机使用，utf8mb4）
 -- 全部使用 CREATE TABLE IF NOT EXISTS，可重复执行
 
 CREATE TABLE IF NOT EXISTS users (

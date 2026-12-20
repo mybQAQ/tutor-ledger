@@ -168,14 +168,14 @@ final class App
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{$title} · 课时账本</title>
+<title>{$title} · 一堂</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f6fb;color:#1f2937;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-  .box{max-width:460px;padding:48px 40px;text-align:center;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(31,41,55,.08)}
-  .code{font-size:64px;font-weight:800;color:#4f46e5;letter-spacing:2px}
-  h1{font-size:20px;margin:8px 0 12px}
-  p{color:#6b7280;font-size:14px;line-height:1.7;margin:0 0 24px}
-  a{display:inline-block;padding:10px 22px;border-radius:8px;background:#4f46e5;color:#fff;text-decoration:none;font-size:14px}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f1e7;color:#1c1b18;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .box{max-width:460px;padding:46px 40px;text-align:center;background:#fffdf8;border:1px solid #cfc3ac;border-radius:6px;box-shadow:0 18px 50px rgba(28,27,24,.10)}
+  .code{font-family:"Noto Serif SC","Songti SC","SimSun",serif;font-size:64px;font-weight:700;color:#c4452d;letter-spacing:2px;line-height:1.1}
+  h1{font-family:"Noto Serif SC","Songti SC","SimSun",serif;font-size:20px;margin:10px 0 12px;letter-spacing:.08em}
+  p{color:#6b6459;font-size:14px;line-height:1.7;margin:0 0 24px}
+  a{display:inline-block;padding:9px 22px;border-radius:4px;background:#2f5d50;color:#fffdf8;text-decoration:none;font-size:14px;letter-spacing:.08em}
 </style>
 </head>
 <body>
