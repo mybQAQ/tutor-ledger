@@ -29,6 +29,9 @@ final class LessonController
         if (isset($request->query['status']) && $request->query['status'] !== '') {
             $filters['status'] = Input::enum($request->query, 'status', LessonService::STATUSES, '状态');
         }
+        if (($keyword = Input::optionalString($request->query, 'q', 50, '关键词')) !== '') {
+            $filters['q'] = $keyword;
+        }
         $page = max(1, (int) ($request->query['page'] ?? 1));
         $perPage = min(50, max(1, (int) ($request->query['per_page'] ?? 10)));
 

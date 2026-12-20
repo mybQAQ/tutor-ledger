@@ -41,7 +41,7 @@
     studentsLoaded: false,
     dashMonth: '',
     lessonPage: 1,
-    lessonFilters: { student_id: '', month: '', status: '' },
+    lessonFilters: { student_id: '', month: '', status: '', q: '' },
     studentFilters: { q: '', status: '' },
     feedbackForm: null,
   };
@@ -474,7 +474,7 @@
   // ---------- 课时记录 ----------
   async function renderLessons() {
     const main = $('#main');
-    state.lessonFilters = state.lessonFilters || { student_id: '', month: '', status: '' };
+    state.lessonFilters = state.lessonFilters || { student_id: '', month: '', status: '', q: '' };
     const students = await ensureStudents();
     const opts = students.map((s) => `<option value="${s.id}" ${sel(state.lessonFilters.student_id, s.id)}>${esc(s.name)}（${esc(fmtMoney(s.hourly_rate))}/时）</option>`).join('');
     main.innerHTML = `<div class="page-head">
@@ -482,6 +482,7 @@
         <div class="page-actions"><button type="button" class="btn btn-primary" id="btn-add-lesson" ${students.length ? '' : 'disabled title="请先在学生档案中添加学生"'}>＋ 新增课时</button></div>
       </div>
       <div class="toolbar">
+        <input class="input" type="search" id="ls-q" maxlength="50" style="max-width:200px" placeholder="搜索主题 / 备注 / 学生" value="${esc(state.lessonFilters.q || '')}">
         <select class="input" id="ls-student" style="max-width:210px"><option value="">全部学生</option>${opts}</select>
         <input class="input" type="month" id="ls-month" style="max-width:170px" value="${esc(state.lessonFilters.month)}">
         <select class="input" id="ls-status" style="max-width:150px">
@@ -495,11 +496,12 @@
       <div class="card table-card" id="ls-table"><div class="loading">加载中…</div></div>`;
 
     const reload = (page) => loadLessonsTable(page).catch(handleError);
+    $('#ls-q').addEventListener('change', (e) => { state.lessonFilters.q = e.target.value.trim(); reload(1); });
     $('#ls-student').addEventListener('change', (e) => { state.lessonFilters.student_id = e.target.value; reload(1); });
     $('#ls-month').addEventListener('change', (e) => { state.lessonFilters.month = e.target.value; reload(1); });
     $('#ls-status').addEventListener('change', (e) => { state.lessonFilters.status = e.target.value; reload(1); });
     $('#btn-ls-reset').addEventListener('click', () => {
-      state.lessonFilters = { student_id: '', month: '', status: '' };
+      state.lessonFilters = { student_id: '', month: '', status: '', q: '' };
       renderLessons().catch(handleError);
     });
     $('#btn-add-lesson').addEventListener('click', () => openLessonModal(null));
@@ -531,6 +533,7 @@
     if (state.lessonFilters.student_id) params.set('student_id', state.lessonFilters.student_id);
     if (state.lessonFilters.month) params.set('month', state.lessonFilters.month);
     if (state.lessonFilters.status) params.set('status', state.lessonFilters.status);
+    if (state.lessonFilters.q) params.set('q', state.lessonFilters.q);
     const data = await api('GET', '/lessons?' + params.toString());
     listedLessons = data.items;
     const totalPages = Math.max(1, Math.ceil(data.total / data.per_page));

@@ -17,14 +17,14 @@ final class LessonService
     /**
      * 课时列表（分页 + 筛选）
      *
-     * @param array{student_id?:int, month?:string, status?:string} $filters
+     * @param array{student_id?:int, month?:string, status?:string, q?:string} $filters
      * @return array{items:array, total:int, page:int, per_page:int}
      */
     public function list(int $userId, array $filters, int $page, int $perPage): array
     {
         [$whereSql, $params] = $this->buildWhere($userId, $filters);
 
-        $count = $this->db->prepare("SELECT COUNT(*) FROM lessons l WHERE {$whereSql}");
+        $count = $this->db->prepare("SELECT COUNT(*) FROM lessons l JOIN students s ON s.id = l.student_id WHERE {$whereSql}");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
 
@@ -134,6 +134,12 @@ final class LessonService
         if (!empty($filters['status'])) {
             $where[] = 'l.status = ?';
             $params[] = $filters['status'];
+        }
+        if (isset($filters['q']) && $filters['q'] !== '') {
+            // 转义 LIKE 通配符，避免用户输入的 % 和 _ 被当成通配符
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $filters['q']) . '%';
+            $where[] = "(l.topic LIKE ? ESCAPE '\\' OR l.note LIKE ? ESCAPE '\\' OR s.name LIKE ? ESCAPE '\\')";
+            array_push($params, $like, $like, $like);
         }
         return [implode(' AND ', $where), $params];
     }
