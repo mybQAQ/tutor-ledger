@@ -88,6 +88,46 @@ final class AuthTest extends ApiTestCase
         $this->assertSame('UNAUTHENTICATED', $this->json($me)['error']['code']);
     }
 
+    public function test_change_password_validates_and_updates_hash(): void
+    {
+        $this->register('tutor_a', 'secret123');
+
+        // 未登录不可修改
+        $this->request('POST', '/api/auth/logout');
+        $this->assertSame(401, $this->request('POST', '/api/auth/password', ['old_password' => 'secret123', 'new_password' => 'newpass456'])->status);
+        $this->loginAs('tutor_a', 'secret123');
+
+        // 原密码错误
+        $wrongOld = $this->request('POST', '/api/auth/password', ['old_password' => 'not-my-password', 'new_password' => 'newpass456']);
+        $this->assertSame(422, $wrongOld->status);
+        $this->assertArrayHasKey('old_password', $this->json($wrongOld)['error']['details']);
+
+        // 新密码太短 / 与原密码相同
+        $tooShort = $this->request('POST', '/api/auth/password', ['old_password' => 'secret123', 'new_password' => '123']);
+        $this->assertSame(422, $tooShort->status);
+        $this->assertArrayHasKey('new_password', $this->json($tooShort)['error']['details']);
+        $this->assertSame(422, $this->request('POST', '/api/auth/password', ['old_password' => 'secret123', 'new_password' => 'secret123'])->status);
+
+        // 修改失败时原密码仍然有效
+        $this->request('POST', '/api/auth/logout');
+        $this->loginAs('tutor_a', 'secret123');
+
+        // 正确修改：返回 200 并重建会话，当前仍保持登录
+        $before = $this->session->regenerateCount;
+        $ok = $this->request('POST', '/api/auth/password', ['old_password' => 'secret123', 'new_password' => 'newpass456']);
+        $this->assertSame(200, $ok->status, $ok->body);
+        $this->assertGreaterThan($before, $this->session->regenerateCount, '修改密码后应重建会话 ID');
+        $this->assertSame(200, $this->request('GET', '/api/auth/me')->status);
+
+        // 旧密码失效，新密码可登录，且存储的是哈希
+        $this->request('POST', '/api/auth/logout');
+        $this->assertSame(401, $this->request('POST', '/api/auth/login', ['username' => 'tutor_a', 'password' => 'secret123'])->status);
+        $this->loginAs('tutor_a', 'newpass456');
+        $hash = (string) $this->pdo->query("SELECT password_hash FROM users WHERE username = 'tutor_a'")->fetchColumn();
+        $this->assertStringStartsWith('$2y$', $hash);
+        $this->assertTrue(password_verify('newpass456', $hash));
+    }
+
     public function test_me_requires_login(): void
     {
         $res = $this->request('GET', '/api/auth/me');

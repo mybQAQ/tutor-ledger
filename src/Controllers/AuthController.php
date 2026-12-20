@@ -35,6 +35,13 @@ final class AuthController
         return Response::json(['ok' => true]);
     }
 
+    /** POST /api/auth/password —— 修改当前用户密码 */
+    public function changePassword(Request $request): Response
+    {
+        $this->auth->changePassword($request->body);
+        return Response::json(['ok' => true]);
+    }
+
     /** GET /api/auth/me */
     public function me(Request $request): Response
     {

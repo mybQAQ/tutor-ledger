@@ -96,14 +96,39 @@ final class AuthService
         return (int) $user['id'];
     }
 
-    private function validPassword(array $data): string
+    /** 修改当前登录用户的密码：校验原密码，成功后重建会话 ID */
+    public function changePassword(array $data): void
     {
-        $password = $data['password'] ?? null;
+        $userId = $this->requireUserId();
+        $old = is_string($data['old_password'] ?? null) ? $data['old_password'] : '';
+        if ($old === '') {
+            throw HttpException::validation('old_password', '请输入当前密码');
+        }
+        $new = $this->validPassword(['new_password' => $data['new_password'] ?? null], 'new_password');
+        if ($new === $old) {
+            throw HttpException::validation('new_password', '新密码不能与当前密码相同');
+        }
+
+        $stmt = $this->db->prepare('SELECT password_hash FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $hash = (string) $stmt->fetchColumn();
+        if ($hash === '' || !password_verify($old, $hash)) {
+            throw HttpException::validation('old_password', '当前密码不正确');
+        }
+
+        $stmt = $this->db->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
+        $stmt->execute([password_hash($new, PASSWORD_DEFAULT), $userId]);
+        $this->startSession($userId);
+    }
+
+    private function validPassword(array $data, string $key = 'password'): string
+    {
+        $password = $data[$key] ?? null;
         if (!is_string($password) || strlen($password) < 6) {
-            throw HttpException::validation('password', '密码至少需要 6 位');
+            throw HttpException::validation($key, '密码至少需要 6 位');
         }
         if (strlen($password) > 72) {
-            throw HttpException::validation('password', '密码不能超过 72 位');
+            throw HttpException::validation($key, '密码不能超过 72 位');
         }
         return $password;
     }
