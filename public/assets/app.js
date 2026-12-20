@@ -33,6 +33,7 @@
     students: `<svg ${stroke}><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5"/></svg>`,
     lessons: `<svg ${stroke}><rect x="4" y="5.5" width="16" height="15" rx="1.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>`,
     feedback: `<svg ${stroke}><path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 2.8L7.8 18.6 4 20z"/><path d="M14.2 6.8l3 3"/></svg>`,
+    menu: `<svg ${stroke}><path d="M4 7h16M4 12h16M4 17h16"/></svg>`,
   };
 
   // ---------- 全局状态 ----------
@@ -257,30 +258,52 @@
 
   // ---------- 应用外壳 ----------
   function renderShell(active) {
+    document.body.classList.remove('drawer-locked');
     const navItems = [
       ['dashboard', '数据看板'],
       ['students', '学生档案'],
       ['lessons', '课时记录'],
       ['feedback', '月度反馈'],
     ];
+    const avatarChar = esc(String(state.user.display_name || state.user.username || '师').slice(0, 1));
     const app = document.getElementById('app');
     app.innerHTML = `<div class="layout">
-      <aside class="sidebar">
+      <header class="topbar">
+        <button type="button" class="menu-btn" id="btn-menu" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">${ICONS.menu}</button>
+        <a class="topbar-brand" href="#/dashboard" aria-label="一堂 首页"><span class="brand-logo" aria-hidden="true">堂</span><span class="brand-name">一堂</span></a>
+        <button type="button" class="topbar-user" id="btn-open-drawer" aria-label="打开账户菜单"><span class="avatar" aria-hidden="true">${avatarChar}</span></button>
+      </header>
+      <aside class="sidebar" id="sidebar">
         <div class="brand"><span class="brand-logo" aria-hidden="true">堂</span><div><div class="brand-name">一堂</div><div class="brand-sub">课时与课酬台账</div></div></div>
-        <nav class="nav">
-          ${navItems.map(([key, label]) => `<a href="#/${key}" class="nav-item ${active === key ? 'active' : ''}">${ICONS[key]}<span>${label}</span></a>`).join('')}
+        <nav class="nav" aria-label="主导航">
+          ${navItems.map(([key, label]) => `<a href="#/${key}" class="nav-item ${active === key ? 'active' : ''}" ${active === key ? 'aria-current="page"' : ''}>${ICONS[key]}<span>${label}</span></a>`).join('')}
         </nav>
         <div class="sidebar-foot">
-          <div class="user-chip"><span class="avatar">${esc(String(state.user.display_name || state.user.username || '师').slice(0, 1))}</span>
+          <div class="user-chip"><span class="avatar">${avatarChar}</span>
             <div><div class="user-name">${esc(state.user.display_name)}</div><div class="user-account">@${esc(state.user.username)}</div></div></div>
           <button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-password">修改密码</button>
           <button type="button" class="btn btn-ghost btn-sm btn-block" id="btn-logout">退出登录</button>
         </div>
       </aside>
+      <div class="drawer-mask" id="drawer-mask" aria-hidden="true"></div>
       <main class="main" id="main"></main>
     </div>`;
 
-    $('#btn-password').addEventListener('click', () => openModal({
+    const layout = $('.layout');
+    const setDrawer = (open) => {
+      layout.classList.toggle('drawer-open', open);
+      document.body.classList.toggle('drawer-locked', open);
+      const btn = $('#btn-menu');
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    $('#btn-menu').addEventListener('click', () => setDrawer(true));
+    $('#btn-open-drawer').addEventListener('click', () => setDrawer(true));
+    $('#drawer-mask').addEventListener('click', () => setDrawer(false));
+    $$('.nav-item', layout).forEach((a) => a.addEventListener('click', () => setDrawer(false)));
+
+    $('#btn-password').addEventListener('click', () => {
+      setDrawer(false);
+      openModal({
       title: '修改密码',
       submitText: '确认修改',
       bodyHtml: `
@@ -296,9 +319,11 @@
         await api('POST', '/auth/password', { old_password: oldPassword, new_password: newPassword });
         toast('密码已修改，下次请用新密码登录', 'success');
       },
-    }));
+      });
+    });
 
     $('#btn-logout').addEventListener('click', async () => {
+      setDrawer(false);
       try { await api('POST', '/auth/logout'); } catch (e) { /* 忽略退出异常 */ }
       state.user = null;
       state.students = [];
@@ -352,7 +377,7 @@
     if (!state.dashMonth) state.dashMonth = monthStr();
     main.innerHTML = `<div class="page-head">
         <div><h1>数据看板</h1><p class="muted">查看每月课时、课酬与近 6 个月趋势（统计口径：已完成课时）</p></div>
-        <div class="page-actions"><label class="muted" for="dash-month">选择月份</label><input type="month" class="input" id="dash-month" style="width:168px" value="${esc(state.dashMonth)}"></div>
+        <div class="page-actions month-picker"><label class="muted" for="dash-month">选择月份</label><input type="month" class="input month-input" id="dash-month" value="${esc(state.dashMonth)}"></div>
       </div>
       <div id="dash-body"><div class="loading">加载中…</div></div>`;
     $('#dash-month').addEventListener('change', (e) => {
@@ -400,8 +425,8 @@
         <div class="page-actions"><button type="button" class="btn btn-primary" id="btn-add-student">＋ 新增学生</button></div>
       </div>
       <div class="toolbar">
-        <input class="input grow" id="stu-q" placeholder="搜索姓名 / 年级 / 科目" value="${esc(state.studentFilters.q)}">
-        <select class="input" id="stu-status" style="max-width:150px">
+        <input class="input grow filter-q" id="stu-q" placeholder="搜索姓名 / 年级 / 科目" value="${esc(state.studentFilters.q)}">
+        <select class="input filter-status" id="stu-status" aria-label="按状态筛选">
           <option value="">全部状态</option>
           <option value="active" ${sel(state.studentFilters.status, 'active')}>在读</option>
           <option value="paused" ${sel(state.studentFilters.status, 'paused')}>暂停</option>
@@ -457,12 +482,12 @@
     box.innerHTML = `<table class="table">
       <thead><tr><th>学生</th><th>年级 / 科目</th><th>时薪</th><th>状态</th><th>备注</th><th style="text-align:right">操作</th></tr></thead>
       <tbody>${data.items.map((s) => `<tr>
-        <td><div class="student-name">${esc(s.name)}</div></td>
-        <td>${esc(s.grade || '—')} · ${esc(s.subject || '—')}</td>
-        <td class="num">${esc(fmtMoney(s.hourly_rate))}<span class="muted">/时</span></td>
-        <td><span class="badge badge-${esc(s.status)}">${esc(STATUS_TEXT[s.status] || s.status)}</span></td>
-        <td><div class="sub" title="${esc(s.note)}">${esc(s.note || '—')}</div></td>
-        <td><div class="actions">
+        <td data-label="学生"><div class="student-name">${esc(s.name)}</div></td>
+        <td data-label="年级 / 科目"><span>${esc(s.grade || '—')} · ${esc(s.subject || '—')}</span></td>
+        <td data-label="时薪"><span class="num">${esc(fmtMoney(s.hourly_rate))}<span class="muted">/时</span></span></td>
+        <td data-label="状态"><span class="badge badge-${esc(s.status)}">${esc(STATUS_TEXT[s.status] || s.status)}</span></td>
+        <td data-label="备注"><div class="sub" title="${esc(s.note)}">${esc(s.note || '—')}</div></td>
+        <td data-label="操作"><div class="actions">
           <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-id="${s.id}">编辑</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${s.id}">删除</button>
         </div></td>
@@ -519,10 +544,10 @@
         <div class="page-actions"><button type="button" class="btn btn-primary" id="btn-add-lesson" ${students.length ? '' : 'disabled title="请先在学生档案中添加学生"'}>＋ 新增课时</button></div>
       </div>
       <div class="toolbar">
-        <input class="input" type="search" id="ls-q" maxlength="50" style="max-width:200px" placeholder="搜索主题 / 备注 / 学生" value="${esc(state.lessonFilters.q || '')}">
-        <select class="input" id="ls-student" style="max-width:210px"><option value="">全部学生</option>${opts}</select>
-        <input class="input" type="month" id="ls-month" style="max-width:170px" value="${esc(state.lessonFilters.month)}">
-        <select class="input" id="ls-status" style="max-width:150px">
+        <input class="input filter-q" type="search" id="ls-q" maxlength="50" placeholder="搜索主题 / 备注 / 学生" value="${esc(state.lessonFilters.q || '')}">
+        <select class="input filter-student" id="ls-student" aria-label="按学生筛选"><option value="">全部学生</option>${opts}</select>
+        <input class="input filter-month" type="month" id="ls-month" aria-label="按月份筛选" value="${esc(state.lessonFilters.month)}">
+        <select class="input filter-status" id="ls-status" aria-label="按状态筛选">
           <option value="">全部状态</option>
           <option value="completed" ${sel(state.lessonFilters.status, 'completed')}>已完成</option>
           <option value="scheduled" ${sel(state.lessonFilters.status, 'scheduled')}>已预约</option>
@@ -591,13 +616,13 @@
     box.innerHTML = `<table class="table">
       <thead><tr><th>日期</th><th>学生</th><th>课堂主题</th><th>时长</th><th>状态</th><th>课酬</th><th style="text-align:right">操作</th></tr></thead>
       <tbody>${data.items.map((l) => `<tr>
-        <td class="num">${esc(l.lesson_date)}</td>
-        <td><span class="student-name">${esc(l.student_name)}</span></td>
-        <td><div>${esc(l.topic || '—')}</div>${l.note ? `<div class="sub" title="${esc(l.note)}">${esc(l.note)}</div>` : ''}</td>
-        <td>${l.duration_minutes} 分钟</td>
-        <td><span class="badge badge-${esc(l.status)}">${esc(STATUS_TEXT[l.status] || l.status)}</span></td>
-        <td class="num">${esc(fmtMoney(l.fee))}</td>
-        <td><div class="actions">
+        <td data-label="日期" class="num">${esc(l.lesson_date)}</td>
+        <td data-label="学生"><span class="student-name">${esc(l.student_name)}</span></td>
+        <td data-label="课堂主题"><div class="topic-cell"><div>${esc(l.topic || '—')}</div>${l.note ? `<div class="sub" title="${esc(l.note)}">${esc(l.note)}</div>` : ''}</div></td>
+        <td data-label="时长"><span>${l.duration_minutes} 分钟</span></td>
+        <td data-label="状态"><span class="badge badge-${esc(l.status)}">${esc(STATUS_TEXT[l.status] || l.status)}</span></td>
+        <td data-label="课酬" class="num">${esc(fmtMoney(l.fee))}</td>
+        <td data-label="操作"><div class="actions">
           <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-id="${l.id}">编辑</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${l.id}">删除</button>
         </div></td>
@@ -751,6 +776,24 @@
       state.user = null;
     }
     window.addEventListener('hashchange', () => { router().catch(handleError); });
+    // 抽屉导航：Esc 关闭；从手机横屏/平板回到桌面宽度时自动复位
+    const closeDrawer = () => {
+      const layout = $('.layout');
+      if (layout) layout.classList.remove('drawer-open');
+      document.body.classList.remove('drawer-locked');
+      const btn = $('#btn-menu');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const layout = $('.layout');
+      if (layout && layout.classList.contains('drawer-open')) { closeDrawer(); return; }
+      const modalClose = $('#modal-close');
+      if (modalClose) modalClose.click();
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 760) closeDrawer();
+    });
     await router();
   }
 
