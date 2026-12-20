@@ -132,9 +132,13 @@ final class LessonTest extends ApiTestCase
         $combined = $this->json($this->request('GET', '/api/lessons', null, ['q' => '分数', 'status' => 'completed', 'student_id' => (string) $this->student['id']]));
         $this->assertSame(2, $combined['total']);
 
-        // % 与 _ 按普通字符处理，不作为通配符
+        // %、_ 与转义符 ! 按普通字符处理，不作为通配符
         $this->assertSame(0, $this->json($this->request('GET', '/api/lessons', null, ['q' => '%']))['total']);
         $this->assertSame(0, $this->json($this->request('GET', '/api/lessons', null, ['q' => '_']))['total']);
+        $this->assertSame(0, $this->json($this->request('GET', '/api/lessons', null, ['q' => '!']))['total']);
+        $this->createLesson($this->student['id'], ['topic' => '正确率 100%！', 'note' => '', 'lesson_date' => '2026-12-04']);
+        $literal = $this->json($this->request('GET', '/api/lessons', null, ['q' => '100%']))['total'];
+        $this->assertSame(1, $literal, '百分号应按字面匹配');
 
         // 超长关键词被拒绝
         $tooLong = $this->request('GET', '/api/lessons', null, ['q' => str_repeat('长', 51)]);

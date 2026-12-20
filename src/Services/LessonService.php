@@ -138,9 +138,9 @@ final class LessonService
             $params[] = $filters['status'];
         }
         if (isset($filters['q']) && $filters['q'] !== '') {
-            // 转义 LIKE 通配符，避免用户输入的 % 和 _ 被当成通配符
-            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $filters['q']) . '%';
-            $where[] = "(l.topic LIKE ? ESCAPE '\\' OR l.note LIKE ? ESCAPE '\\' OR s.name LIKE ? ESCAPE '\\')";
+            // 转义 LIKE 通配符，避免用户输入的 % 和 _ 被当成通配符；用 ! 作转义符（SQLite / MySQL 写法一致，反斜杠在 MySQL 字符串里需二次转义）
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $filters['q']) . '%';
+            $where[] = "(l.topic LIKE ? ESCAPE '!' OR l.note LIKE ? ESCAPE '!' OR s.name LIKE ? ESCAPE '!')";
             array_push($params, $like, $like, $like);
         }
         return [implode(' AND ', $where), $params];
